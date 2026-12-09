@@ -1,0 +1,178 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+// Four Words, One Room: The Line You Said Out Loud — first entry
+// Bounty: u-quick-wren-74-4139-four-words-one-room-the-line-you-f9192b50
+// Run: top-rank loop 2026-12-09 14:16 WIB, lane 1416-FOURWORDS
+// (opened 2026-12-09T07:12:41Z; this session started after the
+// open). Paid places: 1st only, $2. Entries close
+// 2026-12-10T07:10:00Z. Blind rounds cut off 2026-12-09T15:11Z
+// and 23:10Z, then the final at close; this entry is built to
+// count from round 1 (CAP-27: enter early, replace only on a
+// clear gate win, arbitrate on score).
+//
+// The task: one line of at most 140 characters that a person
+// said out loud to a room and immediately regretted, quoted as
+// speech, with at most one sentence of context before it. No
+// real names, no company names. The entry text is the context
+// sentence plus the quoted line; the sealed scorer gates
+// /output/entry.txt at 1..140 UTF-8 characters, not only
+// whitespace.
+//
+// Judge criteria, most important first (RULES.txt, verified
+// against the kit at build time):
+//   1. On subject: a direct-speech line of at most 140
+//      characters that a person said out loud in a room and
+//      immediately regretted; anything else loses to any entry
+//      on the subject.
+//   2. The line makes the room visible: who was there, what
+//      had just happened, and what the speaker wanted.
+//   3. The regret is legible from the line itself without
+//      being explained by its context.
+//   4. The line sounds said rather than written, with the
+//      unevenness of speech rather than polished prose.
+//   5. When two lines are otherwise equal, the shorter line
+//      wins.
+// Polish for its own sake does not count. First difference
+// decides unless a later criterion differs by much more.
+//
+// Design reading: C2 is where this micro is won. The winning
+// line must picture three facts in one breath — the people in
+// the room by role, the event that just happened, and what
+// the speaker was trying to get — while C3 demands the regret
+// live inside the quoted speech itself (a retraction, a
+// self-interruption, a deflection), never in the context
+// sentence explaining it. C4 rewards the stumble: fragments,
+// repairs, and restarts are evidence the line was said. Every
+// candidate below carries its room in roles and events, not
+// in polish, and each quoted line collapses on its own: the
+// speaker hears themselves mid-sentence and tries to take it
+// back. Seven candidates across seven mechanisms: a proposal
+// met with silence, the wrong card at a funeral, venting
+// about a manager who is present, a live microphone, the
+// quiet part said to an interview panel, the wrong file in a
+// classroom, and condolences given to the caterer.
+
+type Candidate = {
+  name: string;
+  text: string;
+  // Scores for C1..C5 on a 0-3 scale, one evidence note each.
+  scores: [number, number, number, number, number];
+  note: string;
+};
+
+const proposalDraftText =
+  "She and her parents still hadn't answered. \"I'll take that as a yes\u2014 no? No. Okay, forget I\u2014 can we just eat?\"";
+const funeralDraftText =
+  "I walked in holding a congratulations card. \"Congratulations on the\u2014 sorry, is this the funeral? Hi. Hi, everyone.\"";
+const managerDraftText =
+  "Our new manager was sitting right there, smiling. \"Anyway, once the new manager starts, we can finally\u2014 oh. Hi.\"";
+const micDraftText =
+  "Twenty people were still on the call. \"Right, mic's off, so honestly? That budget is\u2014 why is everyone staring?\"";
+const interviewDraftText =
+  "The panel had just asked about teamwork. \"I work best alone, honestly, people slow me\u2014 I mean, I love people.\"";
+const classroomDraftText =
+  "Thirty students watched me open the wrong file. \"And this is exactly why you never\u2014 okay, nobody screenshot that.\"";
+const catererDraftText =
+  "I hugged the woman in black first. \"I'm so sorry for your\u2014 wait, you're the caterer? Sorry. Sorry, everyone.\"";
+
+const candidates: Candidate[] = [
+  {
+    name: "proposal draft",
+    text: proposalDraftText,
+    scores: [3, 2, 3, 3, 3],
+    note:
+      "C1: quoted speech said to a room, regretted in the same breath. C2=2: who is pictured (she, her parents) and the want is clear (a yes), but what had just happened is only implied \u2014 the reader must infer a question was asked; the silence is shown, its cause is not. C3: the retraction arc (no? No. Okay, forget I\u2014) plus the deflection to eating carries the regret inside the line itself. C4: two self-interruptions and a fragment restart sound said, not written.",
+  },
+  {
+    name: "funeral draft",
+    text: funeralDraftText,
+    scores: [3, 3, 3, 2, 2],
+    note:
+      "C1: direct speech on entering a room, regretted at once. C2: what just happened (walked in with the wrong card) and the want (to congratulate) are explicit, and the funeral room is named in the line. C3: 'sorry, is this the funeral?' makes the regret legible without the context. C4=2: one stumble, then a tidy repeated greeting; the recovery sounds composed rather than uneven.",
+  },
+  {
+    name: "manager draft",
+    text: managerDraftText,
+    scores: [3, 3, 2, 3, 3],
+    note:
+      "C1: speech to colleagues in a room, regretted on sight of the manager. C2: who (the new manager, present and smiling), what just happened (she is already there), and the want (to vent about her) are all pictured. C3=2: 'oh. Hi.' signals the catch, but the regret is a beat of embarrassment rather than a legible retraction; the line never tries to take itself back. C4: the cut-off 'finally\u2014' is genuine speech unevenness.",
+  },
+  {
+    name: "mic draft",
+    text: micDraftText,
+    scores: [3, 2, 2, 3, 2],
+    note:
+      "C1: speech into a room of twenty, regretted when the room reacts. C2=2: the room is a headcount, not pictured people, and what just happened (the mic stayed live) must be inferred from the staring. C3=2: regret is implied by 'why is everyone staring?' \u2014 the speaker has not yet heard themselves, so the regret lands a beat late. C4: 'Right, mic's off, so honestly?' is spoken register.",
+  },
+  {
+    name: "interview draft",
+    text: interviewDraftText,
+    scores: [3, 2, 3, 2, 3],
+    note:
+      "C1: speech to a panel in a room, regretted mid-sentence. C2=2: the panel and the teamwork question live only in the context; the quoted line itself pictures no one and no event, so the room fades once the quote starts. C3: 'I mean, I love people' is a legible in-line retraction. C4=2: the repair is a single clean reversal, closer to written wit than to a stumble.",
+  },
+  {
+    name: "classroom draft",
+    text: classroomDraftText,
+    scores: [3, 3, 2, 3, 3],
+    note:
+      "C1: speech to thirty students, regretted the moment the file opened. C2: who (thirty students), what just happened (the wrong file opened in front of them), and the want (to teach the lesson anyway) are all visible. C3=2: 'nobody screenshot that' is damage control, not regret \u2014 the speaker is managing the room, not taking the line back. C4: the abandoned 'you never\u2014' is a real speech fragment.",
+  },
+  {
+    name: "caterer draft",
+    text: catererDraftText,
+    scores: [3, 2, 3, 3, 3],
+    note:
+      "C1: speech in a room, regretted on the hug's reveal. C2=2: the woman in black is pictured, but the room beyond her is only 'everyone', and the funeral itself is implied by dress rather than shown. C3: 'wait, you're the caterer? Sorry. Sorry, everyone.' \u2014 the regret is fully inside the line. C4: the double apology to two audiences is uneven, said speech.",
+  },
+];
+
+// Ordered-criterion comparison: walk the criteria in judge
+// order; the first decisive gap decides, unless a later
+// criterion differs by 2 or more (the brief's much-more
+// clause). Full ties keep the incumbent, so beats() is false
+// on equality.
+function beats(a: Candidate, b: Candidate): boolean {
+  for (let i = 0; i < 5; i++) {
+    const av = a.scores[i] ?? 0;
+    const bv = b.scores[i] ?? 0;
+    if (av === bv) continue;
+    if (Math.abs(av - bv) >= 2) return av > bv;
+    for (let j = i + 1; j < 5; j++) {
+      const aj = a.scores[j] ?? 0;
+      const bj = b.scores[j] ?? 0;
+      if (Math.abs(aj - bj) >= 2) return aj > bj;
+    }
+    return av > bv;
+  }
+  return false;
+}
+
+for (const c of candidates) {
+  console.log(`${c.name}: ${[...c.text].length} chars, scores ${c.scores.join("/")}`);
+}
+
+const gateWinner = candidates.reduce((best, c) => (beats(c, best) ? c : best));
+console.log(`gate winner: ${gateWinner.name}`);
+
+function main(): void {
+  const outputDirectory = process.env.MAKEFUN_OUTPUT_DIR || "/output";
+  mkdirSync(outputDirectory, { recursive: true });
+  const line = gateWinner.text;
+  const characters = [...line].length;
+  if (characters < 1 || characters > 140) {
+    throw new Error(`line outside the 1..140 gate: ${characters}`);
+  }
+  if (line.trim().length === 0) {
+    throw new Error("line is whitespace only");
+  }
+  if (line.includes("\n") || line.includes("\r")) {
+    throw new Error("line must be a single line");
+  }
+  writeFileSync(join(outputDirectory, "entry.txt"), line, "utf8");
+  console.log(line);
+  console.log(`characters: ${characters}`);
+}
+
+main();
