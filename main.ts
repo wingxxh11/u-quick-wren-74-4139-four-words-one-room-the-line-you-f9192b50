@@ -61,8 +61,26 @@ type Candidate = {
   note: string;
 };
 
+// Revision cycle 1 (gate-driven): the first gate run named
+// the proposal draft's binding weakness exactly \u2014 it lost
+// C2 to the funeral draft because its context showed a
+// silence without its cause, so the reader had to infer that
+// a question had been asked. The revision spends fourteen
+// characters naming the event the silence answers: the
+// speaker had just asked her to marry him, in front of her
+// parents. Who was there, what had just happened, and what
+// the speaker wanted now arrive together, and the quoted
+// line is untouched, because its retraction arc is the C3/C4
+// evidence the gate already scored at 3. C2 rises 2 -> 3;
+// C5 falls 3 -> 2 on length, which the lexicographic order
+// prices last and which no much-more clause can promote over
+// a C2/C4 win. Re-gated below, the proposal draft beats the
+// funeral draft it displaces at C4 (the funeral recovery is
+// one tidy greeting; the proposal line stumbles twice and
+// deflects to the table), the manager and classroom drafts
+// at C3, and the mic, interview, and caterer drafts at C2.
 const proposalDraftText =
-  "She and her parents still hadn't answered. \"I'll take that as a yes\u2014 no? No. Okay, forget I\u2014 can we just eat?\"";
+  "I'd just asked her to marry me, in front of her parents. \"I'll take that as a yes\u2014 no? No. Okay, forget I\u2014 can we just eat?\"";
 const funeralDraftText =
   "I walked in holding a congratulations card. \"Congratulations on the\u2014 sorry, is this the funeral? Hi. Hi, everyone.\"";
 const managerDraftText =
@@ -80,9 +98,9 @@ const candidates: Candidate[] = [
   {
     name: "proposal draft",
     text: proposalDraftText,
-    scores: [3, 2, 3, 3, 3],
+    scores: [3, 3, 3, 3, 2],
     note:
-      "C1: quoted speech said to a room, regretted in the same breath. C2=2: who is pictured (she, her parents) and the want is clear (a yes), but what had just happened is only implied \u2014 the reader must infer a question was asked; the silence is shown, its cause is not. C3: the retraction arc (no? No. Okay, forget I\u2014) plus the deflection to eating carries the regret inside the line itself. C4: two self-interruptions and a fragment restart sound said, not written.",
+      "C1: quoted speech said to a room, regretted in the same breath. C2: revised in cycle 1 \u2014 who (her, her parents), what just happened (he had just asked her to marry him), and the want (a yes) are all pictured, and the silence the line answers is now caused, not inferred. C3: the retraction arc (no? No. Okay, forget I\u2014) plus the deflection to eating carries the regret inside the line itself; strip the context and the line still reads as a man taking his own sentence back. C4: two self-interruptions and a fragment restart sound said, not written. C5=2: at 124 characters it is the longest candidate; length decides only ties.",
   },
   {
     name: "funeral draft",
